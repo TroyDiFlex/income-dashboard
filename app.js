@@ -44,7 +44,20 @@ document.querySelectorAll('.close-dialog').forEach(b=>b.addEventListener('click'
 document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('cancel',e=>{if(!discardAllowed(d.querySelector('form')))e.preventDefault();});d.addEventListener('click',e=>{if(e.target===d){if(d.id==='source-confirm-dialog'&&busy)return;const r=d.getBoundingClientRect();if((e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)&&discardAllowed(d.querySelector('form')))d.close();}});});
 for(const id of ['edit-form','source-form']){$(id).addEventListener('input',()=>markDirty($(id)));$(id).addEventListener('change',()=>markDirty($(id)));}
 document.querySelectorAll('[data-route]').forEach(link=>link.addEventListener('click',event=>{if(view==='entries'&&entryMode==='month'&&!discardAllowed($('month-form')))event.preventDefault();}));
-function navigate(){if(!data)return;view=location.hash==='#entries'?'entries':'overview';$('overview-view').hidden=view!=='overview';$('entries-view').hidden=view!=='entries';$('page-title').innerHTML=view==='overview'?'Обзор доходов<span class="title-dot">.</span>':'Ваши данные<span class="title-dot">.</span>';$('page-eyebrow').textContent=view==='overview'?'ВАШ ФИНАНСОВЫЙ ПУЛЬС':'КАЖДОЕ ПОСТУПЛЕНИЕ НА СВОЁМ МЕСТЕ';$('page-description').textContent=view==='overview'?'От отдельных поступлений — к полной картине.':'Добавляйте доходы и управляйте источниками.';document.querySelectorAll('[data-route]').forEach(a=>{a.classList.toggle('active',a.dataset.route===view);a.setAttribute('aria-current',a.dataset.route===view?'page':'false');});if(view==='overview')renderChart();else renderEntries();}
+function navigate(){
+ if(!data)return;
+ view=location.hash==='#entries'?'entries':'overview';
+ $('overview-view').hidden=view!=='overview';
+ $('entries-view').hidden=view!=='entries';
+ $('page-title').textContent=view==='overview'?'Обзор доходов':'Записи доходов';
+ document.querySelectorAll('[data-route]').forEach(link=>{
+  const active=link.dataset.route===view;
+  link.classList.toggle('active',active);
+  link.setAttribute('aria-current',active?'page':'false');
+ });
+ if(view==='overview')renderChart();
+ else renderEntries();
+}
 window.addEventListener('hashchange',navigate);
 function periodBounds(){if(period==='year')return [selectedYear+'-01',selectedYear+'-12'];if(period==='custom')return [customFrom,customTo];return ['',''];}
 function years(){const set=new Set([currentMonth().slice(0,4),tableYear,selectedYear]);data.entries.forEach(e=>set.add(e.month.slice(0,4)));return [...set].filter(y=>/^\d{4}$/.test(y)).sort();}
@@ -63,13 +76,16 @@ function renderOverview(chartOptions){
  const compared=item=>item.amount===null?`${monthLabel(item.month,true)} · нет записи`:`${monthLabel(item.month,true)} · ${money(item.amount)}`;
  const metrics=[
   ['Последний месяц',insights.latest?money(insights.latest.total):'—',insights.latest?monthLabel(insights.latest.month):'Нет записей','wallet'],
-  ['К предыдущему',percent(insights.previous.change),compared(insights.previous),'arrow'],
-  ['Год к году',percent(insights.yearAgo.change),compared(insights.yearAgo),'arrow'],
+  ['К предыдущему',percent(insights.previous.change),compared(insights.previous),'arrow',insights.previous.change],
+  ['Год к году',percent(insights.yearAgo.change),compared(insights.yearAgo),'arrow',insights.yearAgo.change],
   ['Среднее за 6 мес.',insights.rolling6.average===null?'—':money(insights.rolling6.average),`${insights.rolling6.count} мес. с записями из 6`,'chart'],
   ['Среднее за 12 мес.',insights.rolling12.average===null?'—':money(insights.rolling12.average),`${insights.rolling12.count} мес. с записями из 12`,'chart'],
   ['Лучший год',insights.bestYear?.year||'—',insights.bestYear?`${money(insights.bestYear.total)} · за всё время`:'Нет записей','check']
  ];
- $('metrics').innerHTML=metrics.map(m=>`<article class="metric"><div class="metric-label">${esc(m[0])}${ico(m[3])}</div><div class="metric-value">${esc(m[1])}</div><div class="metric-foot">${esc(m[2])}</div></article>`).join('');
+ $('metrics').innerHTML=metrics.map(([label,value,detail,icon,change])=>{
+  const trend=change>0?' positive':change<0?' negative':'';
+  return `<article class="metric"><div class="metric-label">${esc(label)}${ico(icon)}</div><div class="metric-value${trend}">${esc(value)}</div><div class="metric-foot">${esc(detail)}</div></article>`;
+ }).join('');
  renderBreakdowns(s);renderChart(chartOptions);
 }
 function renderBreakdowns(s){
@@ -143,7 +159,6 @@ function renderComparison(s){
   const selected=button.dataset.comparison===comparisonMode;
   button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));
  });
- $('comparison-kicker').textContent=average?'ДОХОД ЗА МЕСЯЦ С ЗАПИСЬЮ':'ВКЛАД В ОБЩИЙ ДОХОД';
  const container=$('comparison'),reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const rows=new Map([...container.querySelectorAll('.comparison-item')].map(row=>[row.dataset.source,row]));
  // Capture visible positions before cancelling a move, so rapid toggles continue from the current frame.
@@ -248,7 +263,23 @@ let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);
 async function refresh(){if(!data||busy||!discardAllowed(entryMode==='month'&&view==='entries'?$('month-form'):null))return;const attempt=authAttempt;busy=true;$('refresh').disabled=true;try{const result=await api.read();if(attempt!==authAttempt)return;data=validateData(result);banner('');render();toast('Данные обновлены');}catch(e){if(attempt===authAttempt)banner(errorMessage(e),true);}finally{busy=false;$('refresh').disabled=false;}}
 $('refresh').addEventListener('click',refresh);
 async function mutate(operation,form,errorId,success){if(busy)return;const attempt=authAttempt;busy=true;const buttons=form.querySelectorAll('button[type="submit"]');buttons.forEach(b=>b.disabled=true);$(errorId).textContent='';try{const result=await api.mutate(data.revision,operation);if(attempt!==authAttempt)return;data=validateData(result);banner('');dirtyForms.delete(form);form.closest('dialog')?.close();render();toast(success);return true;}catch(e){if(attempt===authAttempt)$(errorId).textContent=errorMessage(e);}finally{busy=false;buttons.forEach(b=>b.disabled=false);}}
-function renderEntries(){if(!data)return;$('table-year').innerHTML=yearOptions(tableYear)+'<option value="all">Все годы</option>';$('table-year').value=tableYear;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('selected',b.dataset.mode===entryMode));$('table-container').hidden=entryMode!=='table';$('month-form').hidden=entryMode!=='month';document.querySelector('.year-navigation').style.display=entryMode==='table'?'flex':'none';if(entryMode==='month'){renderMonth();return;}$('table-container').innerHTML=entriesTableHtml(data,tableYear);}
+function renderEntries(){
+ if(!data)return;
+ const showTable=entryMode==='table';
+ $('entry-hint').hidden=!showTable;
+ $('table-year').innerHTML=yearOptions(tableYear)+'<option value="all">Все годы</option>';
+ $('table-year').value=tableYear;
+ document.querySelectorAll('[data-mode]').forEach(button=>{
+  const selected=button.dataset.mode===entryMode;
+  button.classList.toggle('selected',selected);
+  button.setAttribute('aria-pressed',String(selected));
+ });
+ $('table-container').hidden=!showTable;
+ $('month-form').hidden=showTable;
+ document.querySelector('.year-navigation').style.display=showTable?'flex':'none';
+ if(showTable)$('table-container').innerHTML=entriesTableHtml(data,tableYear);
+ else renderMonth();
+}
 $('entry-mode').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b&&b.dataset.mode!==entryMode&&discardAllowed(entryMode==='month'?$('month-form'):null)){entryMode=b.dataset.mode;renderEntries();}});$('table-year').addEventListener('change',e=>{tableYear=e.target.value;renderEntries();});$('prev-year').addEventListener('click',()=>{tableYear=String(Math.max(1900,Number(tableYear==='all'?currentMonth().slice(0,4):tableYear)-1));renderEntries();});$('next-year').addEventListener('click',()=>{tableYear=String(Math.min(2199,Number(tableYear==='all'?currentMonth().slice(0,4):tableYear)+1));renderEntries();});
 $('table-container').addEventListener('click',e=>{const cell=e.target.closest('[data-cell-source]'),source=e.target.closest('[data-source-edit]');if(cell)openEdit(cell.dataset.cellSource,cell.dataset.cellMonth);if(source)openSource(source.dataset.sourceEdit);});
 function openEdit(sourceId,month=currentMonth()){if(view==='entries'&&entryMode==='month'&&!discardAllowed($('month-form')))return;if(!data.sources.length){openSource();return;}dirtyForms.delete($('edit-form'));$('edit-error').textContent='';$('edit-title').textContent=sourceId?'Изменить доход':'Добавить доход';$('edit-source').innerHTML=sourceOptionsHtml(data);if(sourceId)$('edit-source').value=sourceId;$('edit-month').value=month;fillEditAmount();$('edit-dialog').showModal();setTimeout(()=>$('edit-amount').focus(),0);}
