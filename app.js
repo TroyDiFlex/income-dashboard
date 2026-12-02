@@ -1,10 +1,11 @@
 import {CONFIG} from './config.js';
+import {flowGeometry} from './flow.js';
 import {Api,SESSION_KEY} from './api.js';
 import {incomeChart,incomeSourceSeries,chartGeometry,lineRevealStarts} from './chart.js';
 import {COLORS,currentMonth,monthLabel,parseAmount,money,number,summarize,incomeInsights,validateData,validMonth} from './model.js';
 import {setupDataTools} from './data-tools.js';
 import {entriesTableHtml,entryInputValue,monthFieldsHtml,sourceOptionsHtml} from './entries-view.js';
-import {setupSourceFilter} from './source-filter.js';
+import {setupSourceFilter,SOURCE_FILTER_KEY} from './source-filter.js';
 import {sourceColorsHtml,sourceConfirmationCopy,trashHtml} from './source-view.js';
 import {setupTheme} from './theme.js';
 const $=id=>document.getElementById(id);
@@ -14,7 +15,7 @@ const api=new Api();
 setupTheme();
 let comparisonMode='total';
 try{const saved=localStorage.getItem('potok-comparison-mode');if(['total','average'].includes(saved))comparisonMode=saved;}catch{}
-let data=null,view='overview',period='all',chartType='line',sourceFilter=['all'],selectedYear=currentMonth().slice(0,4),selectedMonth=currentMonth(),customFrom='',customTo='',tableYear=currentMonth().slice(0,4),entryMode=matchMedia('(max-width:650px)').matches?'month':'table',sourceColor=COLORS[0],busy=false,chartSelection=-1,toastTimer,authAttempt=0,restoring=false;
+let data=null,view='overview',period='all',chartType='flow',sourceFilter=['all'],selectedYear=currentMonth().slice(0,4),selectedMonth=currentMonth(),customFrom='',customTo='',tableYear=currentMonth().slice(0,4),entryMode=matchMedia('(max-width:650px)').matches?'month':'table',sourceColor=COLORS[0],busy=false,chartSelection=-1,toastTimer,authAttempt=0,restoring=false;
 const dirtyForms=new Set();let renderedEntryMonth=currentMonth();
 const sourceFilterUi=setupSourceFilter({getSources:()=>data?.sources||[],getSelection:()=>sourceFilter,setSelection:value=>{sourceFilter=value;},onChange:options=>renderOverview(options)});
 function markDirty(form){dirtyForms.add(form);}
@@ -49,7 +50,7 @@ function navigate(){
  view=location.hash==='#entries'?'entries':'overview';
  $('overview-view').hidden=view!=='overview';
  $('entries-view').hidden=view!=='entries';
- $('page-title').textContent=view==='overview'?'Обзор доходов':'Записи доходов';
+ $('page-title').textContent=view==='overview'?'Ваш поток':'Записи';
  document.querySelectorAll('[data-route]').forEach(link=>{
   const active=link.dataset.route===view;
   link.classList.toggle('active',active);
@@ -70,7 +71,7 @@ function render(){if(!data)return;sourceFilterUi.prune();sourceFilterUi.render()
 function renderOverview(chartOptions){
  if(!data)return;
  const [from,to]=periodBounds(),s=summarize(data,from,to,sourceFilter),insights=incomeInsights(data,from,to,sourceFilter);
- $('hero-total').innerHTML=sourceFilter.length?esc(money(s.total)).replace(/₽/,'<span class="currency">₽</span>'):'—';
+ $('hero-total').innerHTML=sourceFilter.length?esc(money(s.total)):'—';
  $('hero-caption').textContent=`${s.observed.length} мес. с записями · ${sourceFilterUi.label()}`;
  const percent=value=>value===null?'—':`${value>0?'+':''}${value.toLocaleString('ru-RU',{maximumFractionDigits:1})}%`;
  const compared=item=>item.amount===null?`${monthLabel(item.month,true)} · нет записи`:`${monthLabel(item.month,true)} · ${money(item.amount)}`;
@@ -213,17 +214,23 @@ let chartModel=null;
 function renderChart({animate=true,newSourcesOnly=false}={}){
  if(!data||view!=='overview')return;
  const model=incomeChart(data,...periodBounds(),sourceFilter),s=model.summary,container=$('chart');
- const legend=chartType==='bars'?model.bars:model.lines;
- $('chart-legend').innerHTML=legend.map(series=>`<span class="chart-legend-item"><i class="legend-line" style="background:${series.color}"></i><span>${esc(series.name)}</span></span>`).join('');
+ const flow=chartType==='flow';
+ $('flow-guide').hidden=!flow;
+ const lanes=flow?incomeSourceSeries(data,...periodBounds(),data.sources.filter(source=>sourceFilter.includes('all')||sourceFilter.includes(source.id))):[];
+ const legend=flow?lanes:chartType==='bars'?model.bars:model.lines;
+ $('chart-legend').innerHTML=legend.map(series=>{
+  const isolated=sourceFilter.length===1&&sourceFilter[0]===series.id;
+  return `<button type="button" class="chart-legend-item" data-chart-source="${esc(series.id)}" aria-pressed="${isolated}" title="${isolated?'Показать все источники':'Показать источник '+esc(series.name)}"><i class="legend-line" style="background:${series.color}"></i><span>${esc(series.name)}</span></button>`;
+ }).join('');
  container.setAttribute('aria-label',`Доходы по месяцам. ${sourceFilterUi.label()}. Стрелки влево и вправо — просмотр месяцев.`);
   if(!s.observed.length){
    container.innerHTML=sourceFilter.length?'<div class="empty-state"><h3>Здесь появится ваш график</h3>Добавьте доход или выберите другой период.</div>':'<div class="empty-state"><h3>Выберите источники</h3>Отметьте их в списке над графиком.</div>';
    $('chart-range').textContent=sourceFilter.length?'Нет записей':'';$('chart-data-table').replaceChildren();chartModel=null;return;
  }
  const now=performance.now(),previous=newSourcesOnly&&chartModel?.type===chartType?chartModel:null;
- const lineReveals=animate&&chartType!=='bars'?lineRevealStarts(model,previous,now):new Map();
- const geometry=chartGeometry(model,chartType,container.clientWidth,container.clientHeight,{animate,lineReveals,now});
- const tooltipRows=sourceFilter.length===1&&sourceFilter[0]==='all'?incomeSourceSeries(data,...periodBounds()):chartType==='bars'?model.bars:model.lines.filter(series=>series.id!=='all');
+ const lineReveals=animate&&!flow&&chartType!=='bars'?lineRevealStarts(model,previous,now):new Map();
+ const geometry=flow?flowGeometry({summary:s,lanes,selectedIds:sourceFilter},container.clientWidth,container.clientHeight,{animate}):chartGeometry(model,chartType,container.clientWidth,container.clientHeight,{animate,lineReveals,now});
+ const tooltipRows=flow?lanes:sourceFilter.length===1&&sourceFilter[0]==='all'?incomeSourceSeries(data,...periodBounds()):chartType==='bars'?model.bars:model.lines.filter(series=>series.id!=='all');
   container.innerHTML=geometry.svg+'<div id="chart-tooltip" class="tooltip" hidden></div>';
   chartModel={...geometry,s,model,type:chartType,lineReveals,tooltipRows};chartSelection=-1;
   $('chart-range').textContent=`${monthLabel(s.months[0].month,true)} — ${monthLabel(s.months.at(-1).month,true)}`;
@@ -250,15 +257,34 @@ function chartTooltip(index){
  // Prefer the left of the crosshair, flipping right only near the left edge.
  const beside=pointX-tipWidth-gap>=0?pointX-tipWidth-gap:pointX+gap;
  const tipX=Math.max(0,Math.min(chart.clientWidth-tipWidth,beside));
- const tipY=Math.max(0,Math.min(chart.clientHeight-tipHeight-20,y(highest)-tipHeight-15));
+ const anchorY=chartModel.totalY?chartModel.totalY(index):y(highest);
+ const tipY=Math.max(0,Math.min(chart.clientHeight-tipHeight-20,anchorY-tipHeight-15));
  tip.style.transform=`translate3d(${tipX}px,${tipY}px,0)`;
  $('crosshair').setAttribute('x1',x(index));$('crosshair').setAttribute('x2',x(index));$('crosshair').setAttribute('opacity','.5');
- hoverSeries.forEach((series,i)=>{const point=series.months[index],dot=$('hover-dot-'+i);dot.setAttribute('cx',x(index));dot.setAttribute('cy',y(point.total));dot.setAttribute('opacity',point.count?'1':'0');});
+ hoverSeries.forEach((series,i)=>{const point=series.months[index],dot=$('hover-dot-'+i);dot.setAttribute('cx',x(index));dot.setAttribute('cy',chartModel.stackY?chartModel.stackY(i,index):y(point.total));dot.setAttribute('opacity',point.count?'1':'0');});
 }
 $('chart').addEventListener('pointermove',e=>{if(chartModel){const r=$('chart').getBoundingClientRect();chartTooltip(Math.floor(((e.clientX-r.left)*chartModel.width/r.width-chartModel.left)/chartModel.step));}});
 $('chart').addEventListener('pointerleave',hideChartTooltip);
+$('chart').addEventListener('click',event=>{
+ const ribbon=event.target.closest('[data-lane]');
+ if(ribbon&&data)selectChartSource(ribbon.dataset.lane);
+});
 $('chart').addEventListener('blur',hideChartTooltip);
 $('chart').addEventListener('keydown',e=>{if(!chartModel)return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();chartTooltip(chartSelection+(e.key==='ArrowRight'?1:-1));}if(e.key==='Escape')hideChartTooltip();});
+function selectChartSource(raw){
+ const id=data.sources.some(source=>source.id===raw)?raw:'all';
+ sourceFilter=sourceFilter.length===1&&sourceFilter[0]===id?['all']:[id];
+ try{localStorage.setItem(SOURCE_FILTER_KEY,JSON.stringify(sourceFilter));}catch{}
+ sourceFilterUi.update();
+ renderOverview({animate:false});
+}
+$('chart-legend').addEventListener('click',event=>{
+ const button=event.target.closest('[data-chart-source]');
+ if(!button||!data)return;
+ const id=button.dataset.chartSource;
+ selectChartSource(id);
+ [...$('chart-legend').querySelectorAll('[data-chart-source]')].find(item=>item.dataset.chartSource===id)?.focus({preventScroll:true});
+});
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>renderChart({animate:false}),150);});
 async function refresh(){if(!data||busy||!discardAllowed(entryMode==='month'&&view==='entries'?$('month-form'):null))return;const attempt=authAttempt;busy=true;$('refresh').disabled=true;try{const result=await api.read();if(attempt!==authAttempt)return;data=validateData(result);banner('');render();toast('Данные обновлены');}catch(e){if(attempt===authAttempt)banner(errorMessage(e),true);}finally{busy=false;$('refresh').disabled=false;}}
 $('refresh').addEventListener('click',refresh);

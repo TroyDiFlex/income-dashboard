@@ -6,13 +6,13 @@ import {harness} from './server-harness.mjs';
 
 const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
 
-test('chart controls start with the selected linear chart, then bars and smooth',async()=>{
+test('chart controls default to income flows and retain line, bars and smooth',async()=>{
  const buttons=[...html.matchAll(/<button\b([^>]*\bdata-chart="([^"]+)"[^>]*)>/g)];
- assert.deepEqual(buttons.map(([, ,type])=>type),['line','bars','smooth']);
- assert.deepEqual(buttons.filter(([,attributes])=>/class="selected"/.test(attributes)).map(([, ,type])=>type),['line']);
- for(const [,attributes,type] of buttons)assert.ok(attributes.includes(`aria-pressed="${type==='line'}"`));
+ assert.deepEqual(buttons.map(([, ,type])=>type),['flow','line','bars','smooth']);
+ assert.deepEqual(buttons.filter(([,attributes])=>/class="selected"/.test(attributes)).map(([, ,type])=>type),['flow']);
+ for(const [,attributes,type] of buttons)assert.ok(attributes.includes(`aria-pressed="${type==='flow'}"`));
  const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/\bchartType='line'/);
+ assert.match(app,/\bchartType='flow'/);
 });
 
 test('overview keeps only the useful period choices and defaults to all time',async()=>{
@@ -56,7 +56,7 @@ test('chart exposes the selected monthly values as an accessible table',async()=
 test('chart hover uses precomputed source rows instead of recalculating on pointer movement',async()=>{
  const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
  const tooltip=app.slice(app.indexOf('function chartTooltip'),app.indexOf("$('chart').addEventListener('pointermove'"));
- assert.match(app,/tooltipRows=sourceFilter/);assert.doesNotMatch(tooltip,/summarize\(|incomeSourceSeries\(/);
+ assert.match(app,/tooltipRows=flow\?lanes:sourceFilter/);assert.doesNotMatch(tooltip,/summarize\(|incomeSourceSeries\(/);
 });
 
 test('editable forms warn before unsaved values are discarded',async()=>{

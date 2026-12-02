@@ -10,9 +10,10 @@
   <link id="app-manifest" rel="manifest" href="manifest.webmanifest">
   <link id="apple-touch-icon" rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
   <script src="theme-head.js?v=1"></script>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="ui-components.css?v=6">
   <script src="pwa.js?v=2" defer></script>
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=6"></script>
 </head>
 <body>
 <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -57,83 +58,96 @@
   </main>
 </div>
 <div id="workspace" class="workspace" hidden>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">п</span><span>поток<span class="brand-dot">.</span></span></div>
-      <nav class="main-nav" aria-label="Основная навигация">
-        <a href="#overview" class="nav-item active" data-route="overview" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>Обзор</span></a>
-        <a href="#entries" class="nav-item" data-route="entries"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Записи</span></a>
-      </nav>
-      <div class="account-actions">
-        <button class="nav-item" id="theme-open" type="button" aria-label="Оформление" title="Оформление"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
-        <button class="nav-item" id="logout" type="button" aria-label="Выйти" title="Выйти"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg></button>
-      </div>
+  <header class="app-header">
+    <a class="wordmark" href="#overview" aria-label="Поток, обзор доходов">поток<span aria-hidden="true">.</span></a>
+    <nav class="app-navigation" aria-label="Основная навигация">
+      <a href="#overview" data-route="overview" class="route-link active" aria-current="page">Обзор</a>
+      <a href="#entries" data-route="entries" class="route-link">Записи</a>
+    </nav>
+    <div class="account-controls">
+      <button id="theme-open" class="quiet-button" type="button" title="Оформление" aria-label="Оформление"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg><span>Оформление</span></button>
+      <button id="logout" class="icon-button" type="button" title="Выйти" aria-label="Выйти"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg></button>
     </div>
   </header>
   <main class="main">
-    <header class="page-header">
-      <h1 id="page-title">Обзор доходов</h1>
-      <div class="header-actions">
-        <button class="button subtle" id="refresh" type="button" aria-label="Обновить данные" title="Обновить данные"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
-        <button class="button primary" id="quick-add" type="button" aria-label="Добавить доход" title="Добавить доход"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Добавить доход</span></button>
+    <header class="page-heading">
+      <h1 id="page-title">Ваш поток</h1>
+      <div class="page-actions">
+        <button id="refresh" class="icon-button refresh-button" type="button" aria-label="Обновить данные" title="Обновить данные"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+        <button id="quick-add" class="button primary add-income" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Добавить доход</span></button>
       </div>
     </header>
     <div id="connection-banner" class="notice" hidden role="status"></div>
     <section id="overview-view" aria-labelledby="page-title">
-      <div class="filters"><div class="segmented period-tabs" id="period-tabs" aria-label="Период"><button class="selected" data-period="all">Всё время</button><button data-period="year">Год</button><button data-period="custom">Период</button></div><div id="period-controls" class="period-controls"></div>
-        <div class="source-filter" id="source-filter">
-          <button type="button" class="source-filter-trigger" id="source-filter-trigger" aria-expanded="false" aria-controls="source-filter-panel"><span id="source-filter-label">Общий доход</span><svg class="icon source-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button>
-          <div class="source-filter-panel" id="source-filter-panel" hidden>
-            <div class="source-filter-heading"><span id="source-filter-title">Источники дохода</span><label class="source-toggle-all" title="Выбрать всё"><input type="checkbox" id="source-toggle-all" aria-label="Выбрать всё"><span class="source-checkbox" aria-hidden="true"></span></label></div>
-            <div id="source-filter-options" class="source-filter-options" role="group" aria-labelledby="source-filter-title"></div>
+      <section class="income-stage" aria-labelledby="chart-title">
+        <div class="income-heading">
+          <div class="income-summary">
+            <h2 id="chart-title">За выбранный период</h2>
+            <div id="hero-total" class="income-total">—</div>
+            <p id="hero-caption" class="income-caption"></p>
+          </div>
+          <div class="chart-settings">
+            <div class="segmented chart-types" role="group" aria-label="Тип графика">
+              <button data-chart="flow" class="selected" aria-pressed="true" aria-label="Потоки источников" title="Потоки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6c7 0 7 7 20 7M2 12c9 0 8-6 20-6M2 18c10 0 9-1 20-1"/></svg><span>Потоки</span></button>
+              <button data-chart="line" aria-pressed="false" aria-label="Линейный график" title="Линия"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18l6-9 5 4 7-10"/></svg></button>
+              <button data-chart="bars" aria-pressed="false" aria-label="Столбчатый график" title="Столбцы"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V12M12 19V5M19 19V9"/></svg></button>
+              <button data-chart="smooth" aria-pressed="false" aria-label="Плавный график" title="Плавный"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17C8 17 5 7 11 12s6-8 10-8"/></svg></button>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="overview-grid">
-        <section class="hero-card glass" aria-labelledby="chart-title">
-          <div class="chart-heading">
-            <div class="chart-summary">
-              <h2 id="chart-title">Динамика доходов</h2>
-              <div id="hero-total" class="hero-total">—</div>
-              <div id="hero-caption" class="muted"></div>
-            </div>
-            <div class="chart-heading-right">
-              <div class="segmented chart-types" role="group" aria-label="Тип графика">
-                <button data-chart="line" class="selected" aria-pressed="true" aria-label="Линейный график" title="Линия"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18l6-9 5 4 7-10"/></svg></button>
-                <button data-chart="bars" aria-pressed="false" aria-label="Столбчатый график" title="Столбцы"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V12M12 19V5M19 19V9"/></svg></button>
-                <button data-chart="smooth" aria-pressed="false" aria-label="Плавный график" title="Плавный"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17C8 17 5 7 11 12s6-8 10-8"/></svg></button>
-              </div>
-              <span class="chart-unit">₽ в месяц</span>
+        <div class="chart-filters">
+          <div class="segmented period-tabs" id="period-tabs" role="group" aria-label="Период">
+            <button class="selected" data-period="all">Всё время</button><button data-period="year">Год</button><button data-period="custom">Период</button>
+          </div>
+          <div id="period-controls" class="period-controls"></div>
+          <div class="source-filter" id="source-filter">
+            <button type="button" class="source-filter-trigger" id="source-filter-trigger" aria-expanded="false" aria-controls="source-filter-panel"><span id="source-filter-label">Общий доход</span><svg class="icon source-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <div class="source-filter-panel" id="source-filter-panel" hidden>
+              <div class="source-filter-heading"><span id="source-filter-title">Источники дохода</span><label class="source-toggle-all" title="Выбрать всё"><input type="checkbox" id="source-toggle-all" aria-label="Выбрать всё"><span class="source-checkbox" aria-hidden="true"></span></label></div>
+              <div id="source-filter-options" class="source-filter-options" role="group" aria-labelledby="source-filter-title"></div>
             </div>
           </div>
-          <div id="chart" class="chart" tabindex="0" role="img" aria-label="Доходы по месяцам. Стрелки влево и вправо — просмотр месяцев."></div>
-          <div class="chart-bottom"><span id="chart-range"></span><div id="chart-legend" class="chart-legend" aria-label="Легенда графика"></div></div>
-          <div id="chart-data-table" class="sr-only"></div>
-        </section>
-        <section class="metrics-card glass" aria-labelledby="metrics-title">
-          <h2 id="metrics-title">Показатели</h2>
-          <div id="metrics" class="metrics"></div>
-        </section>
-      </div>
-      <section class="breakdowns" aria-label="Источники дохода">
-        <article class="glass share-card">
-          <div class="section-heading"><h2>Доли источников</h2><span id="share-count" class="small-tag"></span></div>
+        </div>
+        <p id="flow-guide" class="flow-guide">Каждая лента — источник. Толщина — доход за месяц. Нажмите ленту или название, чтобы выделить источник.</p>
+        <div id="chart" class="chart" tabindex="0" role="img" aria-label="Доходы по месяцам. Стрелки влево и вправо — просмотр месяцев."></div>
+        <div class="chart-caption"><span id="chart-range"></span><div id="chart-legend" class="chart-legend" aria-label="Легенда графика"></div></div>
+        <div id="chart-data-table" class="sr-only"></div>
+      </section>
+      <section id="metrics" class="metrics" aria-label="Показатели доходов"></section>
+      <section class="source-section" aria-label="Источники дохода">
+        <article class="share-card">
+          <div class="section-heading"><h2>Структура<span class="heading-dot" aria-hidden="true">.</span></h2><span id="share-count" class="small-tag"></span></div>
           <div class="share-body"><div id="donut" class="donut"></div><div id="share-legend" class="share-legend"></div></div>
         </article>
-        <article class="glass comparison-card">
-          <div class="section-heading"><h2>Сравнение источников</h2></div>
-          <div id="comparison-mode" class="segmented comparison-mode" role="group" aria-label="Расчёт дохода по источникам"><button type="button" class="selected" data-comparison="total" aria-pressed="true" aria-controls="comparison donut share-legend">Всего</button><button type="button" data-comparison="average" aria-pressed="false" aria-controls="comparison donut share-legend">В среднем за месяц</button></div>
+        <article class="comparison-card">
+          <div class="section-heading"><h2>Источники<span class="heading-dot" aria-hidden="true">.</span></h2></div>
+          <div id="comparison-mode" class="segmented comparison-mode" role="group" aria-label="Расчёт дохода по источникам">
+            <button type="button" class="selected" data-comparison="total" aria-pressed="true" aria-controls="comparison donut share-legend">Всего</button>
+            <button type="button" data-comparison="average" aria-pressed="false" aria-controls="comparison donut share-legend">В среднем за месяц</button>
+          </div>
           <div id="comparison" class="comparison" aria-live="polite"></div>
         </article>
       </section>
-      <div class="bottom-note"><span>Расчёты по внесённым данным. Пропуск ≠ нулевой доход.</span><span id="updated-at"></span></div>
+      <div class="data-footnote"><span>Пропуск — нет записи. Ноль — месяц без дохода.</span><span id="updated-at"></span></div>
     </section>
     <section id="entries-view" aria-labelledby="page-title" hidden>
-      <div class="entry-toolbar"><div class="segmented" id="entry-mode" role="group" aria-label="Режим записей"><button data-mode="table" class="selected">Таблица</button><button data-mode="month">По месяцу</button></div><div class="year-navigation"><button id="prev-year" class="icon-button" aria-label="Предыдущий год"><svg class="icon reverse"><use href="#i-chevron"/></svg></button><select id="table-year" aria-label="Год таблицы"></select><button id="next-year" class="icon-button" aria-label="Следующий год"><svg class="icon"><use href="#i-chevron"/></svg></button></div><button id="add-source" class="button subtle"><svg class="icon"><use href="#i-plus"/></svg>Источник</button></div>
-      <div class="glass entry-card"><div id="table-container" class="table-container"></div><form id="month-form" class="month-form" hidden><div class="month-heading"><label>Месяц<input type="month" id="entry-month" required></label><span class="muted">Пустое поле — нет записи.<br>0 — дохода не было.</span></div><div id="month-fields"></div><div class="form-footer"><span id="month-total"></span><button type="submit" class="button primary">Сохранить месяц <svg class="icon"><use href="#i-check"/></svg></button></div><p class="error" id="month-error" role="alert"></p></form></div>
-      <div class="bottom-note"><span id="entry-hint">Нажмите сумму, чтобы изменить её.</span><div class="bottom-actions"><button class="text-button" id="data-tools" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Данные</button><button class="text-button" id="open-trash" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Корзина<span id="trash-count" class="trash-count" hidden></span></button></div></div>
+      <div class="entry-toolbar">
+        <div class="segmented" id="entry-mode" role="group" aria-label="Режим записей"><button data-mode="table" class="selected">Таблица</button><button data-mode="month">По месяцу</button></div>
+        <div class="year-navigation"><button id="prev-year" class="icon-button" aria-label="Предыдущий год"><svg class="icon reverse"><use href="#i-chevron"/></svg></button><select id="table-year" aria-label="Год таблицы"></select><button id="next-year" class="icon-button" aria-label="Следующий год"><svg class="icon"><use href="#i-chevron"/></svg></button></div>
+        <button id="add-source" class="button subtle"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Источник</button>
+      </div>
+      <div class="entry-card">
+        <div id="table-container" class="table-container"></div>
+        <form id="month-form" class="month-form" hidden>
+          <div class="month-heading"><label>Месяц<input type="month" id="entry-month" required></label><span class="muted">Пусто — нет записи.<br>0 — дохода не было.</span></div>
+          <div id="month-fields"></div>
+          <div class="form-footer"><span id="month-total"></span><button type="submit" class="button primary">Сохранить месяц <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+          <p class="error" id="month-error" role="alert"></p>
+        </form>
+      </div>
+      <div class="data-footnote"><span id="entry-hint">Нажмите сумму, чтобы изменить её.</span><div class="bottom-actions"><button class="text-button" id="data-tools" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Данные</button><button class="text-button" id="open-trash" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Корзина<span id="trash-count" class="trash-count" hidden></span></button></div></div>
     </section>
-    <footer class="app-footer"><span>Поток</span><button class="text-button install-button" type="button" data-install hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Установить приложение</button></footer>
+    <footer class="app-footer"><span class="footer-wordmark" aria-hidden="true">поток.</span><button class="text-button install-button" type="button" data-install hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Установить приложение</button></footer>
   </main>
 </div>
 <dialog id="edit-dialog" aria-labelledby="edit-title"><form id="edit-form"><div class="dialog-heading"><div><h2 id="edit-title">Добавить доход</h2></div><button type="button" class="icon-button close-dialog" aria-label="Закрыть"><svg class="icon"><use href="#i-close"/></svg></button></div><label>Месяц<input id="edit-month" type="month" required></label><label>Источник<select id="edit-source" required></select></label><label>Сумма, ₽<input id="edit-amount" type="text" inputmode="decimal" placeholder="0" autocomplete="off"></label><p class="muted help">Сумма заменяет запись этого источника за месяц. Пустое поле удаляет запись, 0 сохраняется как нулевой доход.</p><p class="error" id="edit-error" role="alert"></p><div class="form-footer"><button type="button" class="button subtle close-dialog">Отмена</button><button type="submit" class="button primary">Сохранить</button></div></form></dialog>
